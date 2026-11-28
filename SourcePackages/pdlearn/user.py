@@ -1,5 +1,6 @@
 from pdlearn import globalvar
 import os
+import json
 import re
 import time
 import pickle
@@ -141,8 +142,8 @@ def remove_cookie(uid):
     template_json_str = '''{}'''
     cookies_json_obj = file.get_json_data(
         "user/cookies.json", template_json_str)
-    cookies_json_obj.pop(str(uid))
-    file.save_json_data("user/cookies.json", cookies_json_obj)
+    if cookies_json_obj.pop(str(uid), None) is not None:
+        file.save_json_data("user/cookies.json", cookies_json_obj)
 
 
 def get_article_video_json():
@@ -218,70 +219,100 @@ def check_default_user_cookie():
         return cookies
 
 
-# 保活。执行会花费一定时间，全新cookies的有效时间是12h
-def refresh_all_cookies(live_time=8.0, display_score=False):  # cookie有效时间保持在live_time以上
+def read_console_accounts(display_score=True):
+    from pdlearn import session_manager
+
+    stored = {}
+    if os.path.isfile("user/cookies.json"):
+        with open("user/cookies.json", encoding="utf-8") as saved:
+            stored = json.loads(saved.read().strip() or "{}")
+    nicknames = {}
+    if os.path.isfile("user/user_status.json"):
+        with open("user/user_status.json", encoding="utf-8") as saved:
+            nicknames = json.loads(saved.read().strip() or "{}").get("userId_mapping", {})
+    known_uids = set(stored) | {uid for uid in nicknames if uid != "0"}
+    current = int(time.time())
+    accounts = {}
+    for uid in sorted(known_uids):
+        name = nicknames.get(uid, "")
+        cookies = []
+        expiry = None
+        session = "logged_out"
+        points = None
+        if uid in stored:
+            session = "unknown"
+            try:
+                cookies = session_manager.decode_cookies(stored[uid])
+                expiry = session_manager.token_expiry(cookies)
+                if expiry is not None:
+                    session = "active" if expiry > current else "expired"
+            except (TypeError, ValueError, KeyError, AttributeError, pickle.UnpicklingError, EOFError):
+                pass
+
+        if session == "active" and display_score:
+            try:
+                reported_uid, reported_name, report = score.read_points_report(cookies)
+                if reported_uid == uid:
+                    points = report
+                    name = name or reported_name or ""
+            except score.ScoreSessionExpired:
+                session = "expired"
+            except (requests.RequestException, TypeError, ValueError, KeyError, AttributeError):
+                pass
+
+        status = name or "账号"
+        if session in ("logged_out", "expired"):
+            status += " 需要重新扫码"
+        elif expiry is not None:
+            remaining = int((expiry - current) / 360) / 10
+            status += " 登录剩余有效时间：" + str(remaining) + " 小时."
+        if points and points["today"] is not None:
+            status += " 今日得分：" + str(points["today"])
+        accounts[uid] = {"status": status, "details": {
+            "name": name,
+            "expires_at": expiry,
+            "session": session,
+            "points": points,
+        }}
+    return accounts
+
+
+# 保活只更新真实会话；失败时保留原记录，避免网络波动造成意外退出。
+def refresh_all_cookies(live_time=None, display_score=False, *, read_only=False):
+    from pdlearn import session_manager
+
+    if read_only:
+        accounts = read_console_accounts(display_score=display_score)
+        return {uid: account["status"] for uid, account in accounts.items()}
+    live_time = session_manager.DEFAULT_LIVE_TIME if live_time is None else live_time
     msgInfo = {}
-    template_json_str = '''{}'''
-    cookies_json_obj = file.get_json_data(
-        "user/cookies.json", template_json_str)
-    need_check = False
+    cookies_json_obj = file.get_json_data("user/cookies.json", "{}")
     valid_cookies = []
-    for uid in cookies_json_obj:
-        cookies_b64 = cookies_json_obj[uid]
-        cookies_bytes = base64.b64decode(cookies_b64)
-        cookie_list = pickle.loads(cookies_bytes)
-        for d in cookie_list:  # 检查是否过期
-            if 'name' in d and 'value' in d and 'expiry' in d and d["name"] == "token":
-                remain_time = (int(d['expiry']) - (int)(time.time())) / 3600
-                msg = get_nickname(uid) + " 登录剩余有效时间：" + \
-                    str(int(remain_time * 10) / 10) + " 小时."
-                print(color.green(msg), end="")
-                msgInfo[uid] = msg
-                if remain_time < 0:
-                    print(color.red(" 已过期 需要重新登陆，将自动移除此cookie."))
-                    remove_cookie(uid)
-                else:
-                    # print(color.blue(" 有效"), end="")
-                    valid_cookies.append(cookie_list)
-                    if remain_time <= live_time:  # 全新cookies的有效时间是12h
-                        print(color.red(" 需要刷新"))
-                        need_check = True
-                        # 暂没有证据表明可以用requests来请求，requests请求的响应不带cookies，不确定会不会更新cookies时间
-                        # （但是万一服务端自动更新了cookie，可以试试12h之后再访问呢？则剩余时间直接设为12即可。有空的伙计可以做个实验）
-                        # jar = RequestsCookieJar()
-                        # for cookie in cookie_list:
-                        #     jar.set(cookie['name'], cookie['value'])
-                        # new_cookies = requests.get("https://pc.xuexi.cn/points/my-points.html", cookies=jar,
-                        #                         headers={'Cache-Control': 'no-cache'}).cookies.get_dict()
-                        # 浏览器登陆方式更新cookie，速度较慢但可靠
-                        driver_login = Mydriver(nohead=False)
-                        driver_login.get_url(
-                            "https://www.xuexi.cn/notFound.html")
-                        driver_login.set_cookies(cookie_list)
-                        driver_login.get_url(
-                            'https://pc.xuexi.cn/points/my-points.html')
-                        new_cookies = driver_login.get_cookies()
-                        driver_login.quit()
-                        found_token = False
-                        for j in new_cookies:  # 检查token
-                            if 'name' in j and j["name"] == "token":
-                                found_token = True
-                        if not found_token:
-                            remove_cookie(uid)  # cookie不含token则无效，删除cookie
-                        else:
-                            save_cookies(new_cookies)
-                    else:
-                        print(color.green(" 无需刷新"))
-    if need_check:  # 再执行一遍来检查有效情况
-        print("再次检查cookies有效时间...")
-        return refresh_all_cookies(live_time, display_score)
-    elif display_score:
+    for uid, encoded in list(cookies_json_obj.items()):
+        cookie_list = session_manager.decode_cookies(encoded)
+        refreshed, state = session_manager.refresh_if_needed(cookie_list, live_time)
+        expiry = session_manager.token_expiry(refreshed)
+        remaining = ((expiry - int(time.time())) / 3600) if expiry is not None else 0
+        msg = get_nickname(uid) + " 登录剩余有效时间：" + str(int(remaining * 10) / 10) + " 小时."
+        if state == 'expired':
+            msg += " 需要重新扫码。"
+        elif state == 'refresh_failed':
+            msg += " 本次刷新失败，保留原会话并稍后重试。"
+        elif state == 'refreshed':
+            save_cookies(refreshed)
+            msg += " 已续期。"
+        else:
+            msg += " 会话有效。"
+        msgInfo[uid] = msg
+        if state not in ('expired', 'unknown'):
+            valid_cookies.append(refreshed)
+    if display_score:
         for cookie in valid_cookies:
             user_id = get_userId(cookie)
             print(color.blue(get_fullname(user_id)) + " 的今日得分：")
-            total, scores = score.show_score(cookie)
+            _, scores = score.show_score(cookie)
             if str(user_id) in msgInfo:
-                msgInfo[str(user_id)] += " 今日得分："+str(scores["today"])
+                msgInfo[str(user_id)] += " 今日得分：" + str(scores["today"])
     return msgInfo
 
 

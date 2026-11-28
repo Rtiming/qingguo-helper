@@ -1,0 +1,12 @@
+.git
+.github
+.venv
+state
+SourcePackages/user
+SourcePackages/chrome
+**/__pycache__
+*.log
+tests
+tools
+doc
+img_folder

@@ -5,7 +5,7 @@ from pdlearn import auto
 from pdlearn import user
 from pdlearn import color
 from pdlearn.mydriver import Mydriver
-from pdlearn.score import show_score
+from pdlearn.score import show_score, get_score
 from pdlearn.const import const
 from pdlearn.log import *
 from pdlearn.config import cfg_get
@@ -85,10 +85,47 @@ def find_available_quiz(quiz_type, driver_ans, uid):
 #                 return to_click
 
 
+QUIZ_CARD_TITLES = {"daily": "每日答题", "weekly": "每周答题", "zhuanxiang": "专项答题"}
+QUIZ_CATEGORIES = ("填空题", "多选题", "单选题")
+
+
+def open_quiz_entry(driver_ans, quiz_type, fallback_xpath=None):
+    """积分页改版后“去答题”按钮不再是固定绝对路径，改按卡片标题定位。"""
+    title = QUIZ_CARD_TITLES.get(quiz_type)
+    if title:
+        xpath = ("//p[contains(@class,'my-points-card-title') and normalize-space()='%s']"
+                 "/ancestor::div[contains(@class,'my-points-card')][1]"
+                 "//*[contains(@class,'big') and normalize-space()='去答题']" % title)
+        for element in driver_ans.driver.find_elements_by_xpath(xpath):
+            if element.is_displayed():
+                driver_ans.driver.execute_script('arguments[0].click()', element)
+                return True
+    if fallback_xpath:
+        try:
+            driver_ans.click_xpath(fallback_xpath)
+            return True
+        except Exception as error:
+            print('旧入口点击失败：%s' % error)
+    return False
+
+
+def read_question_category(driver_ans, fallback_xpath=None):
+    """题目类型优先读新版 .q-header，旧页面回落到原来的分页xpath。"""
+    for header in driver_ans.driver.find_elements_by_css_selector('.q-header'):
+        text = (header.text or '').strip()
+        for category in QUIZ_CATEGORIES:
+            if category in text:
+                return text
+    try:
+        return driver_ans.xpath_getText(fallback_xpath)
+    except Exception:
+        return ''
+
+
 @exception_catcher()
 def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_xpath, uid=None, driver_default=None):
-    quiz_zh_CN = {"daily": "每日", "weekly": "每周", "zhuanxiang": "专项"}
-    if(quiz_type not in ["daily", "weekly", "zhuanxiang"]):
+    quiz_zh_CN = {"daily": "每日", "weekly": "每周", "zhuanxiang": "专项", "challenge": "挑战"}
+    if(quiz_type not in ["daily", "weekly", "zhuanxiang", "challenge"]):
         print("quiz_type 错误。收到的quiz_type："+quiz_type)
         exit(0)
     if uid is None:
@@ -132,12 +169,23 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                     ".ant-modal-wrap .ant-btn:not(.ant-btn-primary)")
                 if len(refresh_buttons) > 0:  #
                     refresh_buttons[0].click()
-                driver_ans.click_xpath(quiz_xpath)  # 点击各个题目的去答题按钮
+                if quiz_type == "challenge":
+                    from pdlearn.challenge import open_challenge
+                    open_challenge(driver_ans)
+                else:
+                    if not open_quiz_entry(driver_ans, quiz_type, quiz_xpath):
+                        print(color.blue("积分页没有找到" + quiz_zh_CN[quiz_type] + "答题入口，跳过。"))
+                        if driver_default is None:
+                            try:
+                                driver_ans.quit()
+                            except Exception:
+                                pass
+                        return
                 time.sleep(1)
                 refresh_my_page_count += 1
                 if refresh_my_page_count >= 20:
                     print("没有找到答题按钮")
-            if quiz_type != "daily":  # 如果是每日答题就不用找available了
+            if quiz_type not in ("daily", "challenge"):  # 每日和挑战直接入口，不找available
                 # 此处修改是因为页面可能刷新后导致的查找元素button 丢失从而引发异常重新此处用可以重新查找来解决
                 try:
                     to_click = find_available_quiz(quiz_type, driver_ans, uid)
@@ -155,10 +203,11 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                             print('driver_ans 在 answer_question 退出时出了一点小问题...')
                     else:
                         pass  # 其他函数传入函数的driver，不自动退出
+            last_question = None
+            repeated = 0
             while scores[quiz_type] < score_all:
                 try:
-                    category = driver_ans.xpath_getText(
-                        category_xpath)  # 获取题目类型 get_attribute("name")
+                    category = read_question_category(driver_ans, category_xpath)
                 except Exception as e:
                     print('查找题目类型...查找元素失败！')
                     break
@@ -171,7 +220,7 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                 q_text = ""
                 tips = []
                 tip_full_text = ""
-                if quiz_type == "daily":
+                if quiz_type in ("daily", "challenge"):
                     ans_results = driver_ans.driver.find_elements_by_css_selector(
                         ".practice-result .infos .info")
                     if(len(ans_results) != 0):  # 已经找到答题结果页面
@@ -210,7 +259,7 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                 else:
                     tips, tip_full_text = driver_ans._view_tips()
 
-                if quiz_type == "daily":
+                if quiz_type in ("daily", "challenge"):
                     log_daily("【提示信息】")
                     log_daily(str(tips)+"\n"+tip_full_text)
                 if not tips:
@@ -236,7 +285,7 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                         auto.prompt("等待用户手动答题...完成后请在此按回车...")
                         pass_count = 0
                         continue
-                    # if quiz_type == "daily":
+                    # if quiz_type in ("daily", "challenge"):
                     #     log_daily("！！！！！本题没有找到提示，暂时略过！！！！！")
                     #     auto.prompt("等待用户手动答题...完成后请在此按回车...")
                     #     time.sleep(1)
@@ -266,18 +315,24 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                             gl.push_msg += f"[题干]{q_text}\n[选项]{str(ops)}\n"
                     else:
                         print("题目类型非法")
-                        if quiz_type == "daily":
+                        if quiz_type in ("daily", "challenge"):
                             log_daily("！！！！！无提示，题目类型非法！！！！！")
                         break
                 if tips:
-                    if "填空题" in category:
+                    if "点选填空" in category:
+                        if not driver_ans.fill_by_words(tips[0] if tips else ''):
+                            print(color.blue("点选填空没有点完，结束本轮答题。"))
+                            break
+                    elif "填空题" in category:
                         answer = tips
                         if quiz_type != "zhuanxiang":
-                            driver_ans.fill_in_blank(answer)
+                            if not driver_ans.fill_in_blank(answer):
+                                print(color.blue("填空题没有作答框，结束本轮答题。"))
+                                break
                         else:
                             driver_ans.zhuanxiang_fill_in_blank(answer)
                     elif "多选题" in category:
-                        if quiz_type == "daily":
+                        if quiz_type in ("daily", "challenge"):
                             options = driver_daily.radio_get_options()
                             ##### len_option = len(options)
                             log_daily("【多选题选项】")
@@ -378,7 +433,7 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                                 if not gl.nohead:
                                     auto.prompt("等待用户手动答题...完成后请在此按回车...")
                     elif "单选题" in category:
-                        if quiz_type == "daily":
+                        if quiz_type in ("daily", "challenge"):
                             options = driver_daily.radio_get_options()
                             log_daily("【单选题选项】")
                             log_daily(str(options))
@@ -517,10 +572,30 @@ def answer_question(quiz_type, cookies, scores, score_all, quiz_xpath, category_
                                         auto.prompt("等待用户手动答题...完成后请在此按回车...")
                     else:
                         print("题目类型非法")
-                        if quiz_type == "daily":
+                        if quiz_type in ("daily", "challenge"):
                             log_daily("！！！！！有提示，但题目类型非法！！！！！")
                         break
                     time.sleep(1)
+                    # 每题提交后回读平台分数：满分就收手，同题连挂也收手，避免空转
+                    if quiz_type in ("daily", "challenge"):
+                        try:
+                            _, _, fresh_scores, _ = get_score(cookies)
+                        except Exception as error:
+                            print('回读分数失败：%s' % error)
+                        else:
+                            scores = fresh_scores
+                            if scores[quiz_type] >= score_all:
+                                print("检测到" + quiz_zh_CN[quiz_type] + "答题分数已满，结束答题。")
+                                break
+                    current_text = driver_ans._question_text()
+                    if current_text and current_text == last_question:
+                        repeated += 1
+                        if repeated >= 3:
+                            print('同一题连续三次没有提交成功，结束本轮答题。')
+                            break
+                    else:
+                        repeated = 0
+                        last_question = current_text
             total, scores = show_score(cookies)
             # 答题完成，并存在全局错题，进行推送
             if gl.nohead and answer_error_collect and gl.push_msg:

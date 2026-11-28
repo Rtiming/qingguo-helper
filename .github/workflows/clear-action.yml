@@ -1,18 +1,25 @@
 name: Delete old workflow runs
+
+# 定时清理旧运行记录；token 使用仓库内置的 github.token，不依赖任何自定义 secret。
+# 需要 actions: write 权限，否则删除请求会被拒绝。
 on:
   schedule:
     - cron: '0 0 * * *'
   workflow_dispatch:
-# Run monthly, at 00:00 on the 1st day of month.
+
+permissions:
+  actions: write
+  contents: read
 
 jobs:
   del_runs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Delete workflow runs
-        uses: Mattraks/delete-workflow-runs@main
+        uses: Mattraks/delete-workflow-runs@v2.1.0
         with:
           token: ${{ github.token }}
           repository: ${{ github.repository }}
-          retain_days: 1
-          keep_minimum_runs: 0
+          retain_days: 30
+          keep_minimum_runs: 3

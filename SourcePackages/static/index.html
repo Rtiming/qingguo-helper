@@ -1,802 +1,131 @@
-<!DOCTYPE html>
+<!doctype html>
+<html lang="zh-CN">
 <head>
-    <meta charset=utf-8>
-    <title>科技强国-WEB控制台</title>
-    <!--<meta name="viewport"  content="width=device-width,initial-scale=1.0">-->
-    <meta name=”viewport” content=”width=device-width, initial-scale=1.0, minimum-scale=0.5, maximum-scale=2.0, user-scalable=yes” />
-    <meta name=keywords content="强国通,科技强国,答题,docker,开源,外挂,学习强国,xuexiqiangguo,TechXueXi,懒人刷分工具,自动学习,技术强国,xxqg">
-    <meta name="description" content="强国通 科技强国 中国要强盛、要复兴，就一定要大力发展科学技术，努力成为世界主要科学中心和创新高地。我们比历史上任何时期都更接近中华民族伟大复兴的目标，我们比历史上任何时期都更需要建设世界科技强国！支持答题 支持docker 全网最好用开源学习强国助手 外挂 学习强国 xuexiqiangguo TechXueXi 懒人刷分工具 自动学习 技术强国">
-    <link rel="icon" href="https://bkimg.cdn.bcebos.com/pic/6f061d950a7b0208cc3d57e46cd9f2d3572cc83b?x-bce-process=image/resize,m_lfit,w_536,limit_1/format,f_jpg">
-    <script src="https://cdn.staticfile.org/jquery/3.4.1/jquery.min.js"></script>
-    <script src="https://cdn.bootcdn.net/ajax/libs/moment.js/2.29.1/moment.min.js"></script>
-    <script src="https://cdn.bootcdn.net/ajax/libs/moment.js/2.29.1/locale/zh-cn.min.js"></script>
-    <script src="https://cdn.bootcss.com/sweetalert/2.1.0/sweetalert.min.js"></script>
-    <!-- L2Dwidget.js L2D网页动画人物 -->
-    <script src="https://eqcn.ajz.miesnfu.com/wp-content/plugins/wp-3d-pony/live2dw/lib/L2Dwidget.min.js"></script>
-    <script>
-    L2Dwidget.init({
-      "model": { "jsonPath":"https://unpkg.com/live2d-widget-model-koharu@1.0.5/assets/koharu.model.json", "scale": 1, "hHeadPos":0.5, "vHeadPos":0.618 },
-      "display": { "position": "right","width": 100, "height": 250, "hOffset": 0, "vOffset": 0 },//玩偶位置
-      "mobile": { "show": true, "scale": 0.5 },
-      "react": { "opacityDefault": 1, "opacityOnHover": 0.2 }//玩偶透明度
-    });
-  </script>
-  </script>
-    <script type="text/javascript">
-    //强国js
-        function to_arr(text_or_array) {
-            if (!Array.isArray(text_or_array)) {
-                text_or_array = [text_or_array];
-            }
-            return text_or_array;
-        }
-
-        function get_app_jump_url(url) {
-            if (url.indexOf('/') != -1) {
-                url = encodeURIComponent(url);
-            }
-            return 'dtxuexi://appclient/page/study_feeds?url=' + url;
-        }
-
-        function refresh_msg(messages) {
-            messages = to_arr(messages);
-            $("#message tr:first").nextAll().remove();
-            for (const message of messages) {
-                if (-1 != message.text.indexOf("login.xuexi.cn")) {
-                    $("#message table tr:first").after(
-                        "<tr>" +
-                        "<td>" +
-                        "<span>" +
-                        // message.timestamp +
-                        moment(message.timestamp).format('a h:mm:ss') +
-                        "</span>" +
-                        "</td>" +
-                        "<td>" +
-                        '<button>'+
-                            '<a target="_blank" href="' +
-                                get_app_jump_url(message.text) +
-                                '" style="text-align: center;">' +
-                                '手机点此登录,或者扫码登陆,五分钟有效️' +
-                            "</a>" +
-                        '</button>'+
-                        "</td>" +
-                        "</tr>"
-                    );
-                } else {
-                    $("#message table tr:first").after(
-                        "<tr>" +
-                        "<td>" +
-                        "<span>" +
-                        // message.timestamp +
-                        moment(message.timestamp).format('a h:mm:ss') +
-                        "</span>" +
-                        "</td>" +
-                        "<td>" +
-                        "<span>" +
-                        message.text +
-                        "</span>" +
-                        "</td>" +
-                        "</tr>"
-                    );
-                }
-                // return text_or_array;
-            }
-        }
-
-        function refresh_qrimg(qrurls) {
-            qrurls = to_arr(qrurls);
-            $("#qrurl tr:first").nextAll().remove();
-            for (const qrurl of qrurls) {
-                $("#qrurl tr:first").after(
-                    "<tr>" +
-                    "<td>" +
-                    "<span>" +
-                    qrurl.timestamp +
-                    "</span>" +
-                    "</td>" +
-                    "<td>" +
-                    '<img src="' +
-                    qrurl.url +
-                    '"/>' +
-                    "</td>" +
-                    "</tr>"
-                );
-            }
-        }
-
-        function refresh_user_status(users_status) {
-            users_status = to_arr(users_status);
-            $("#user-status tr:first").nextAll().remove();
-            for (const u_info of users_status) {
-                $("#user-status table").append(
-                    "<tr>" +
-                    "<td><button onclick=\"learn('" +
-                    u_info.uid +
-                    "')\">" +
-                    JSON.stringify(u_info.uid) +
-                    "</button></td>" +
-                    "<td>" +
-                    JSON.stringify(u_info.status) +
-                    "</td>" +
-                    "<td><button onclick=\"remove_cookie('" +
-                    u_info.uid +
-                    "')\">" +
-                    "退出" +
-                    "</button></td>" +
-                    "</tr>"
-                );
-            }
-        }
-
-        function add_msg(messages) {
-            messages = to_arr(messages);
-            for (const message of messages) {
-                $("#message table").append(
-                    "<tr><td>" + JSON.stringify(message) + "</td></tr>"
-                );
-            }
-        }
-
-        function add_tips(messages) {
-            messages = to_arr(messages);
-            for (const message of messages) {
-                $("#tips table").append(
-                    "<tr><td>" + moment().format('a h:mm:ss') + "</td>"+
-                    "<td>" + JSON.stringify(message) + "</td></tr>"
-                );
-            }
-        }
-
-        function learn(uid) {
-            $.ajax({
-                type: "GET",
-                url: "/api/learn_by_uid/" + uid,
-                dataType: "JSON",
-                success: function (response) {
-                    add_tips(response.data);
-                },
-            });
-            console.log(uid);
-        }
-
-        function remove_cookie(uid) {
-            $.ajax({
-                type: "GET",
-                url: "/api/remove_cookie/" + uid,
-                dataType: "JSON",
-                success: function (response) {
-                    add_msg(response.data);
-                },
-            });
-        }
-
-        function update() {
-            $.ajax({
-                type: "GET",
-                url: "/api/update",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_msg(response.data);
-                },
-            });
-        }
-
-        function add_user() {
-            $.ajax({
-                type: "GET",
-                url: "/api/add",
-                dataType: "JSON",
-                success: function (response) {
-                    add_tips(response.data);
-                    // setTimeout(() => {
-                    //     refresh_all_cookies()
-                    // }, 1000);
-                    //1902180066
-                },
-            });
-        }
-
-        function check_now() {
-            $.ajax({
-                type: "GET",
-                url: "/api/now",
-                dataType: "JSON",
-                success: function (response) {
-                    $("#timestamp").text( response.data);
-                },
-            });
-        }
-
-        function list_users_status() {
-            $.ajax({
-                type: "GET",
-                url: "/api/list_users_status_from_memory",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_user_status(response.data);
-                },
-            });
-        }
-
-        function refresh_all_cookies() {
-            $.ajax({
-                type: "GET",
-                url: "/api/refresh_all_cookies",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_user_status(response.data);
-                },
-            });
-        }
-
-        function learn_all() {
-            $.ajax({
-                type: "GET",
-                url: "/api/learn",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_msg(response.data);
-                },
-            });
-        }
-
-        function list_messages() {
-            $.ajax({
-                type: "GET",
-                url: "/api/list_messages",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_msg(response.data);
-                },
-            });
-        }
-
-        function list_qrurls() {
-            $.ajax({
-                type: "GET",
-                url: "/api/list_qrurls",
-                dataType: "JSON",
-                success: function (response) {
-                    refresh_qrimg(response.data);
-                },
-            });
-        }
-
-        $(document).ready(function () {
-            add_tips("自动刷新状态,请勿长期打开此页面");
-            setInterval(() => {
-                list_users_status();
-                list_messages();
-                list_qrurls();
-                check_now();
-            }, 1000);
-            setTimeout(() => {
-                setInterval(() => {
-                    refresh_all_cookies();
-                }, 15000);
-            }, 15000);
-        });
-    </script>
-    <style type="text/css">
-        .main {
-            /*边框*/
-            border: solid 1px #ffffff;
-            /*边角弧度*/
-            border-radius: 10px;
-            /*阴影*/
-            box-shadow: 5px 10px 15px #ffffff;
-             /*-moz-box-shadow:2px 2px 5px #333333; 
-                -webkit-box-shadow:2px 2px 5px #333333; 
-                box-shadow: 7px 15px 30px #285a63; */
-        }
-
-
-        .main:hover {
-            /*边框*/
-            border: solid 1px #000000;
-            /*边角弧度*/
-            border-radius: 10px;
-            box-shadow: 5px 10px 15px #000000;
-            }
-
-        body {
-            min-width: 980px;
-        }
-
-        /*表格样式*/
-        table {
-            width: 90%;
-            margin: 10px auto;
-            /*border-collapse: collapse;*/
-            /*border-collapse:collapse合并内外边距(去除表格单元格默认的2个像素内外边距*/
-            border-collapse: separate;
-            border-spacing:1px;
-        }
-        td {
-            height: 25px;
-            line-height: 25px;
-            text-align: center;
-            /*border: 1px solid #ccc;*/
-            border: none;
-            border-radius: 10px;
-        }
-
-        th {
-            background: #eee;
-            font-weight: normal;
-            border-radius: 10px;
-        }
-
-        tr {
-            background: #fff;
-        }
-        /*tr:hover {
-            background: rgb(52, 202, 64);/*
-            
-        /*表格放大过渡时间*/
-        /*
-        tr, td { transition: .2s ease-in; } 
-        }*/
-        /*鼠标停留表格放大*/
-        tr:hover:not(#firstrow), tr:hover td:empty {background: rgb(52, 202, 64); pointer-events: visible;}
-        tr:hover:not(#firstrow) { transform: scale(1.2); font-weight: 700; box-shadow: 0px 3px 7px rgba(0, 0, 0, 0.5);}
-
-        td a {
-            color: #fff;
-            text-decoration: none;
-            text-align: left;
-            display: block;
-            /* width: 120px; */
-            /* height: 40px; */
-            overflow: hidden;
-            /*自动隐藏文字*/
-            text-overflow: ellipsis;
-            /*文字隐藏后添加省略号*/
-        }
-
-        td a:hover {
-            color: #fff;
-            text-decoration: underline;
-        }
-
-        .button1 {
-            /* 按钮美化 */
-            width: 120px;
-            /* 宽度 */
-            height: 40px;
-            /* 高度 */
-            border-width: 0px;
-            /* 边框宽度 */
-            border-radius: 3px;
-            /* 边框半径 */
-            background: #1e90ff;
-            /* 背景颜色 */
-            cursor: pointer;
-            /* 鼠标移入按钮范围时出现手势 */
-            outline: none;
-            /* 不显示轮廓线 */
-            font-family: Microsoft YaHei;
-            /* 设置字体 */
-            color: white;
-            /* 字体颜色 */
-            font-size: 17px;
-            /* 字体大小 */
-            box-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
-        }
-        
-        .button1:hover {
-            /*鼠标移入按钮范围时改变颜色 */
-            background: #000000;
-            box-shadow: 0 12px 16px 0 rgba(0, 0, 0, 0.24), 0 17px 50px 0 rgba(0, 0, 0, 0.19);
-        } 
-        
-        button {
-            display: inline-block;
-            padding: 15px 25px;
-            font-size: 15px;
-            cursor: pointer;
-            text-align: center;
-            text-decoration: none;
-            outline: none;
-            color: #fff;
-            background-color: #ff0000;
-            border: none;
-            border-radius: 10px;
-            box-shadow: 0 8px 16px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
-        }
-
-        button:hover {
-            background-color: #000000
-        }
-
-        button:active {
-            background-color: #fd0000;
-            box-shadow: 0 0px rgb(255, 255, 255);
-            transform: translateY(2px);
-        }
-        
-        html {
-            background-image: url(https://img.xjh.me/random_img.php?type=bg&ctype=nature&return=302);
-            background-repeat: repeat;
-            background-position: center
-        }
-        
-        a {
-        font-size: 15px;
-        color: #ffffff;
-        text-decoration: none;
-    }
-        h1 {
-            font-size: 50px;
-            text-align: center;
-            color: rgb(255, 255, 255);
-            margin-bottom: 40px;
-            letter-spacing: 5px
-        }
-
-        h2 {
-            font-size: 30px;
-            text-align: center;
-            text-transform: capitalize;
-            margin: 0;
-            color: rgb(255, 255, 255)
-        }
-
-        h3 {
-            font-size: 20px;
-            text-align: center;
-            text-transform: capitalize;
-            margin: 0;
-            color: rgb(255, 255, 255)
-        }
-        
-        .error_content {
-            padding: 5em 7em;
-            width: 50%;
-            margin: 0 auto
-        }
-
-        .footer p {
-            text-align: center;
-            color: #eee;
-            letter-spacing: 2px;
-            font-size: 15px;
-            margin: 3em 0 1em
-        }
-
-        .footer p a {
-            color: #eee
-        }
-/*分辨率适应*/
-        @media screen and (max-width:1440px) {
-        .error_content {
-            padding: 5em 6em;
-            width: 52%
-        }
-    }
-
-    @media screen and (max-width:1366px) {
-        .error_content {
-            padding: 4em 6em;
-            width: 55%
-        }
-    }
-
-    @media screen and (max-width:1280px) {
-        .error_content {
-            padding: 4em 6em;
-            width: 60%
-        }
-
-        .error_content span.fa.fa-frown-o {
-            font-size: 90px
-        }
-    }
-
-    @media screen and (max-width:1080px) {
-        .error_content {
-            padding: 4em 4em;
-            width: 70%
-        }
-
-        h1 {
-            font-size: 45px;
-            letter-spacing: 3px
-        }
-    }
-
-    @media screen and (max-width:1024px) {
-        .error_content {
-            padding: 4em 3em;
-            width: 72%
-        }
-
-        h2 {
-            font-size: 28px
-        }
-    }
-
-    @media screen and (max-width:991px) {
-        .error_content {
-            padding: 4em 3em;
-            width: 75%
-        }
-
-        p {
-            margin: 1.5em 0
-        }
-    }
-
-    @media screen and (max-width:900px) {
-        p {
-            letter-spacing: .5px
-        }
-    }
-
-    @media screen and (max-width:768px) {
-        h1 {
-            font-size: 40px;
-            letter-spacing: 2px;
-            margin-bottom: 30px
-        }
-
-        h2 {
-            font-size: 26px
-        }
-
-        .error_content span.fa.fa-frown-o {
-            font-size: 80px
-        }
-    }
-
-    @media screen and (max-width:640px) {
-        .footer p {
-            letter-spacing: 1px
-        }
-
-        .error_content {
-            padding: 3em 3em
-        }
-    }
-
-    @media screen and (max-width:480px) {
-        h1 {
-            font-size: 35px;
-            letter-spacing: 2px;
-            margin-bottom: 20px
-        }
-
-        h2 {
-            font-size: 24px
-        }
-
-        .error_content span.fa.fa-frown-o {
-            font-size: 70px
-        }
-
-        .footer p {
-            letter-spacing: 1px;
-            font-size: 14px
-        }
-    }
-
-    @media screen and (max-width:414px) {
-        .error_content {
-            padding: 2em 2em
-        }
-
-        h2 {
-            font-size: 22px
-        }
-    }
-
-    @media screen and (max-width:384px) {
-        h1 {
-            font-size: 30px;
-            margin-bottom: 15px
-        }
-    }
-
-    @media screen and (max-width:375px) {
-        p {
-            letter-spacing: 0px
-        }
-    }
-
-    @media screen and (max-width:320px) {
-        h2 {
-            font-size: 19px;
-            letter-spacing: 0px
-        }
-    }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>TechXueXi · 控制台</title>
+  <link rel="icon" href="/static/img/logo.png">
+  <link rel="stylesheet" href="/static/console.css">
+  <script type="module" src="/static/console.js"></script>
 </head>
 <body>
-    <!--弹窗js-->
-    <script>
-        swal('提醒:只运行视频,文章,每日,每周,专项', '注意事项\n\n服务器配置有限,账号请一个一个运行\n由于是个人出资租的服务器\n所以随时会跑路,请珍惜使用\n有问题请反馈邮箱:1902180066@qq.com\n\n使用步骤\n\n第一步点击添加用户\n之后手机访问的兄弟点击弹出的登陆按钮\n电脑访问的兄弟打开手机扫描二维码\n最后等待用户名称UID出现\n最后点击UID即可自动学习', 'success'); function AddFavorite(title, url) {
-            try {
-                window.external.addFavorite(url, title);
-            }
-            catch (e) {
-                try {
-                    window.sidebar.addPanel(title, url,);
-                }
-                catch (e) {
-                    alert("抱歉，您所使用的浏览器无法完成此操作。");
-                }
-            }
-        }
-    </script>
-    <!--主体内容-->
-    <div class="error_main">
-        <div class="error_content">
-            <h2>科技强国控制台</h2>
-            <h3><button><a href="https://www.52xz.cloud">点我打开官网</a></button></h3>
-            <div id="console" class='main'>
-                <div>
-                    <table>
-                        <caption>
-                            <h2> 👇👇操作台👇👇</h2>
-                            <h3 style="text-align: center;">手机请复制到浏览器打开</h3>
-                        </caption>
-                        <tr>
-                            <th>使用说明</th>
-                            <th style="max-width: 120px">功能按钮</th>
-                        </tr>
-                        <tr>
-                            <td>更新代码为最新版本</td>
-                            <td>
-                                <button onclick="update();">更新代码</button>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                ➕添加一个用户➕
-                                <br />
-                                ⌛点击按钮，等待几秒⏳
-                                <br />
-                                ⬇️自动刷新二维码和登录按钮⬇️
-                                <br />
-                                <span>✅登录成功以后✅</span>
-                                <br />
-                                <span>⬇️点UID开始学习⬇️</span>
-                                <!-- <br />
-                            手机用户请点击最新的链接，跳转APP登录，电脑点了没有用
-                            <br />
-                            电脑用户请打开学习强国软件，扫一扫登录，其他软件扫了没有用 -->
-                            </td>
-                            <td>
-                                <span>🔁每日一点🔁</span>
-                                <br />
-                                <button onclick="add_user();">
-                                    <span>添加用户</span>
-                                </button>
-                                <br />
-                                <span>👇登录成功以后👇</span>
-                                <br />
-                                <span>↙️点UID开始学习↙️</span>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td>
-                                点击按钮获取缓存的用户状态
-                                <br />
-                                页面会自动获取、刷新
-                            </td>
-                            <td>
-                                <button onclick="list_users_status();">
-                                    列出用户状态
-                                </button>
-                            </td>
-                        </tr>
-
-                        <tr>
-                            <td>
-                                点击按钮在线刷新用户状态
-                                <br />
-                                15秒内只会执行一次
-                                <br />
-                                页面会自动获取、刷新
-                            </td>
-                            <td>
-                                <button onclick="refresh_all_cookies();">
-                                    刷新用户状态
-                                </button>
-                            </td>
-                        </tr>
-
-                        <!-- <tr>
-                        <td>
-                            点击按钮刷新信息，以获取登录链接，登录状态等
-                            <br />
-                            页面会自动获取、刷新
-                        </td>
-                        <td>
-                            <button onclick="list_messages();">获取新消息</button>
-                        </td>
-                    </tr> -->
-                        <!-- <tr>
-                        <td>
-                            点击按钮刷新二维码，以获取最新登录二维码
-                            <br />
-                            页面会自动获取、刷新
-                        </td>
-                        <td>
-                            <button onclick="list_qrurls();">获取二维码</button>
-                        </td>
-                    </tr> -->
-                        <!-- <tr>
-                        <td>
-                            点击按钮开始学习所有
-                            <br>
-                            您最好点击您的UID开始学习
-                        </td>
-                        <td>
-                            <button onclick="learn_all();">学习全部</button>
-                        </td>
-                    </tr> -->
-                    </table>
-                </div>
-
-                <div id="user-status" class='main'>
-                    <table>
-                        <caption>
-                            <h2> 👇👇👇点击您的UID开始学习❗❗❗</h2>
-                        </caption>
-                        <tr>
-                            <th style="max-width: 120px">UID</th>
-                            <th style="min-width: 250px">STATUS</th>
-                            <th>取消登录</th>
-                        </tr>
-                    </table>
-                </div>
-                <!-- # 新线程无法操控内存数据库 -->
-                <div id="tips" class='main'>
-                    <table>
-                        <caption>
-                            <h2> 👇👇提示区👇👇</h2>
-                        </caption>
-                        <tr>
-                            <th style="max-width: 120px">timestamp</th>
-                            <th>tips</th>
-                        </tr>
-                        <tr>
-                            <td>服务器时间</td>
-                            <td><span id="timestamp">-服务器时间-</span></td>
-                        </tr>
-                    </table>
-                </div>
-                <div id="message" class='main'>
-                    <table>
-                        <caption>
-                            <h2>👇👇👇 消息区域 👇👇👇 </h2>
-                            <h3> 点击添加用户就会出现链接,要在手机浏览器点击才会跳转</h3>
-                        </caption>
-                        <tr>
-                            <th style="max-width: 120px">timestamp</th>
-                            <th>message</th>
-                        </tr>
-                    </table>
-                </div>
-                <div id="qrurl" class='main'>
-                    <table>
-                        <caption>
-                            <h2> 👇👇👇二维码区域👇👇👇 </h2>
-                            <h3>请开学习强国,上面搜索栏右边扫一扫</h3>
-                            <h3>扫了之后卡住了多试两次</h3>
-                        </caption>
-                        <tr>
-                            <th style="max-width: 120px">timestamp</th>
-                            <th>qrurl</th>
-                        </tr>
-                    </table>
-                </div>
-            </div>
-        </div>
-        <div class="footer">
-            <p><a target=_blank href="https://www.52xz.cloud">科技强国</a></p>
-        </div>
+  <header class="topbar">
+    <div class="shell topbar-inner">
+      <a class="brand" href="/" aria-label="TechXueXi控制台首页">
+        <span class="brand-mark" aria-hidden="true">T</span>
+        <span>TechXueXi</span>
+      </a>
+      <div class="service">
+        <span id="connection" class="connection" data-state="waiting" role="status">正在连接</span>
+        <span id="version" class="version" hidden></span>
+      </div>
     </div>
+  </header>
+
+  <main class="shell main">
+    <div class="page-heading">
+      <h1>账号与积分</h1>
+      <div class="page-actions">
+        <button id="learn-all" class="button primary" type="button" data-action="learn-all">一键学习</button>
+        <button id="refresh-button" class="button secondary" type="button" data-action="refresh-accounts">刷新状态</button>
+      </div>
+    </div>
+    <noscript><p class="notice">请启用JavaScript以查看控制台状态。</p></noscript>
+    <p id="connection-error" class="notice" role="alert" hidden></p>
+    <p id="action-feedback" class="feedback" role="status"></p>
+    <div id="session-warning" class="notice session-warning" hidden>
+      <span id="session-warning-text" role="status"></span>
+      <a href="#login-heading">前往扫码登录</a>
+    </div>
+
+    <section class="metrics" aria-label="状态总览">
+      <div class="metric">
+        <span class="metric-label">账号</span>
+        <strong id="account-count">—</strong>
+        <span id="account-summary" class="muted">正在读取</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">今日积分</span>
+        <strong id="today-points">—</strong>
+        <span id="points-summary" class="muted">以平台返回为准</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">累计积分</span>
+        <strong id="total-points">—</strong>
+        <span id="total-summary" class="muted">平台累计记录</span>
+      </div>
+      <div class="metric">
+        <span class="metric-label">积分查询时间</span>
+        <strong id="checked-at" class="clock">—</strong>
+        <span class="muted">服务器时间 <span id="server-time">—</span></span>
+      </div>
+    </section>
+
+    <section class="panel auto-learn-panel" aria-labelledby="auto-learn-heading">
+      <div class="panel-heading">
+        <h2 id="auto-learn-heading">每日自动学习</h2>
+        <button id="auto-learn-toggle" class="button secondary" type="button" data-action="toggle-auto-learn">读取中</button>
+      </div>
+      <p id="auto-learn-status" class="muted">正在读取定时配置…</p>
+    </section>
+
+    <section class="panel points-panel" aria-labelledby="points-heading">
+      <div class="panel-heading points-heading">
+        <h2 id="points-heading">积分分类</h2>
+        <div class="point-controls">
+          <label id="points-account-picker" class="points-account-picker" hidden>
+            <span>账号</span>
+            <select id="points-account" data-action="select-account"></select>
+          </label>
+          <button id="points-filter" class="button secondary" type="button" aria-pressed="false" data-action="toggle-remaining" hidden>只看未达上限</button>
+        </div>
+      </div>
+      <ul id="points-list" class="points-list"></ul>
+      <p id="points-empty" class="empty">正在读取积分分类…</p>
+      <div class="points-footer">
+        <p class="muted">此处列出平台返回的积分项目，今日总分取平台总计。</p>
+        <a href="https://pc.xuexi.cn/points/my-points.html" target="_blank" rel="noopener noreferrer">官方积分页<span aria-hidden="true"> ↗</span></a>
+      </div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="accounts-heading">
+        <div class="panel-heading">
+          <h2 id="accounts-heading">账号状态</h2>
+        </div>
+        <ul id="account-list" class="account-list"></ul>
+        <p id="account-empty" class="empty">正在读取账号状态…</p>
+      </section>
+
+      <section class="panel login-panel" aria-labelledby="login-heading">
+        <div class="panel-heading">
+          <h2 id="login-heading">扫码登录</h2>
+          <p class="muted">用学习强国App扫描二维码。会话到期后可以在这里重登。</p>
+        </div>
+        <button id="add-user" class="button primary" type="button" data-action="add-account">添加用户</button>
+        <p id="login-feedback" class="feedback" role="status"></p>
+        <div id="login-code" class="login-code" hidden>
+          <img id="login-qr" alt="学习强国登录二维码" width="210" height="210" hidden>
+          <p id="qr-status" role="status">正在生成二维码…</p>
+          <a id="login-link" hidden>在手机上打开学习强国</a>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel activity" aria-labelledby="activity-heading">
+      <div class="panel-heading activity-heading">
+        <h2 id="activity-heading">近期消息</h2>
+        <button id="update-button" class="button text-button" type="button" aria-controls="update-note" data-action="toggle-update">更新说明</button>
+      </div>
+      <p id="update-note" class="update-note" role="status" hidden></p>
+      <ul id="message-list" class="message-list"></ul>
+      <p id="message-empty" class="empty">暂无近期消息。</p>
+    </section>
+
+    <footer class="footer">
+      <a href="https://www.xuexi.cn/" target="_blank" rel="noopener noreferrer">学习强国官网<span aria-hidden="true"> ↗</span></a>
+    </footer>
+  </main>
 </body>
-</>
+</html>

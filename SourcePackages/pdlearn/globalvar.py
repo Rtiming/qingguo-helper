@@ -87,7 +87,7 @@ def init_global():
     is_init = True
 
 
-def pushprint(text, chat_id=None):
+def pushprint(text, chat_id=None, *, log=True):
     """
     推送或者显示
     """
@@ -97,7 +97,6 @@ def pushprint(text, chat_id=None):
         if push_msg:
             text = push_msg+"\n"+text
             push_msg = ''
-        print(accesstoken, secret)
         if pushmode == "1":
             push = DingDingHandler(accesstoken, secret)
             push.ddtextsend(text)
@@ -115,7 +114,8 @@ def pushprint(text, chat_id=None):
             tg_bot.send_message(text)
         elif pushmode == "6":
             web.add_message(text)
-    print(text)
+    if log:
+        print(text)
 
 
 def send_qrbase64(qcbase64):

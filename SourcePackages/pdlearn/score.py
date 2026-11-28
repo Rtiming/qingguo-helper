@@ -1,4 +1,5 @@
 from pickle import TRUE
+from math import isfinite
 from pdlearn import globalvar
 import requests
 from requests.cookies import RequestsCookieJar
@@ -56,39 +57,93 @@ def show_scorePush(cookies, chat_id=None):
     return total, scores
 
 
-def get_score(cookies):
+class ScoreSessionExpired(RuntimeError):
+    """平台拒绝了当前的积分查询会话。"""
+
+
+def _fetch_score_report(cookies, timeout):
+    jar = RequestsCookieJar()
+    for cookie in cookies:
+        jar.set(cookie['name'], cookie['value'])
+    timestamp = int(round(time.time() * 1000))
+    options = {'cookies': jar, 'headers': {'Cache-Control': 'no-cache'}, 'timeout': timeout}
+    response = requests.get(
+        "https://pc-proxy-api.xuexi.cn/delegate/score/get?_t=%d" % timestamp, **options)
+    if response.status_code in (401, 403):
+        raise ScoreSessionExpired()
+    response.raise_for_status()
+    total = response.json().get("data")
+    if not total:
+        raise ScoreSessionExpired()
+
+    response = requests.get("https://pc-api.xuexi.cn/open/api/user/info", **options)
+    if response.status_code in (401, 403):
+        raise ScoreSessionExpired()
+    response.raise_for_status()
+    account = response.json()["data"]
+    response = requests.get(
+        "https://pc-proxy-api.xuexi.cn/delegate/score/days/listScoreProgress?sence=score&deviceType=2",
+        **options)
+    if response.status_code in (401, 403):
+        raise ScoreSessionExpired()
+    response.raise_for_status()
+    return account, total["score"], response.json()["data"]
+
+
+def _score_value(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        value = float(value)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if not isfinite(value) or value < 0:
+        return None
+    return int(value) if value.is_integer() else value
+
+
+def _score_categories(progress):
+    if not isinstance(progress, list):
+        return []
+    categories = []
+    for entry in progress:
+        if not isinstance(entry, dict):
+            continue
+        title = entry.get("title")
+        if isinstance(title, str) and title.strip():
+            categories.append({
+                "title": title.strip(),
+                "earned": _score_value(entry.get("currentScore")),
+                "limit": _score_value(entry.get("dayMaxScore")),
+            })
+    return categories
+
+
+def read_points_report(cookies, *, timeout=4):
+    account, total, daily = _fetch_score_report(cookies, timeout)
+    return str(account["uid"]), account.get("nick"), {
+        "today": _score_value(daily.get("totalScore")),
+        "total": _score_value(total),
+        "categories": _score_categories(daily.get("taskProgress")),
+    }
+
+
+def get_score(cookies, *, timeout=None):
     chat_id = None
     th_name = threading.current_thread().name
     if "开始学xi" in th_name:
         chat_id = th_name[:th_name.index("开始学xi")]
     requests.adapters.DEFAULT_RETRIES = 5
-    jar = RequestsCookieJar()
-    for cookie in cookies:
-        jar.set(cookie['name'], cookie['value'])
-    t = time.time()
-    total_json = requests.get("https://pc-proxy-api.xuexi.cn/delegate/score/get?_t=%d"%(int(round(t * 1000))), cookies=jar,
-                              headers={'Cache-Control': 'no-cache'}).content.decode("utf8")
-    if not json.loads(total_json)["data"]:
+    try:
+        account, total, dayScoreDtos = _fetch_score_report(cookies, timeout)
+    except ScoreSessionExpired:
         globalvar.pushprint("cookie过期，请重新登录", chat_id)
         if chat_id:
             remove_cookie(chat_id)
         raise
-
-    total = int(json.loads(total_json)["data"]["score"])
-    #userId = json.loads(total_json)["data"]["userId"]
-    user_info = requests.get("https://pc-api.xuexi.cn/open/api/user/info", cookies=jar,
-                             headers={'Cache-Control': 'no-cache'}).content.decode("utf8")
-    userId = json.loads(user_info)["data"]["uid"]
-    userName = json.loads(user_info)["data"]["nick"]
-    # score_json = requests.get("https://pc-api.xuexi.cn/open/api/score/today/queryrate", cookies=jar,
-    #                          headers={'Cache-Control': 'no-cache'}).content.decode("utf8")
-    # today_json = requests.get("https://pc-api.xuexi.cn/open/api/score/today/query", cookies=jar,
-    #                          headers={'Cache-Control': 'no-cache'}).content.decode("utf8")
-    today = 0
-    # today = int(json.loads(today_json)["data"]["score"])
-    score_json = requests.get("https://pc-proxy-api.xuexi.cn/delegate/score/days/listScoreProgress?sence=score&deviceType=2", cookies=jar,
-                              headers={'Cache-Control': 'no-cache'}).content.decode("utf8")
-    dayScoreDtos = json.loads(score_json)["data"]
+    total = int(total)
+    userId = account["uid"]
+    userName = account["nick"]
     today = dayScoreDtos["totalScore"]
     rule_list = [1, 2, 9, 1002, 1003, 6, 5, 4]
     score_list = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]  # 长度为十
@@ -107,6 +162,12 @@ def get_score(cookies):
     scores["daily"] = score_list[5]  # 2每日答题
     scores["weekly"] = score_list[6]  # 3每周答题
     scores["zhuanxiang"] = score_list[7]  # 4专项答题
+    scores["challenge"] = 0
+    scores["_challenge_available"] = False
+    for entry in dayScoreDtos["taskProgress"]:
+        if "挑战答题" in entry.get("title", ""):
+            scores["challenge"] = int(entry.get("currentScore") or 0)
+            scores["_challenge_available"] = True
 
     scores["today"] = today         # 8今日得分
     return userId, total, scores, userName

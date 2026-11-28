@@ -1,0 +1,50 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.8'
+          cache: pip
+
+      - name: system packages
+        run: |
+          sudo apt-get update
+          # Ubuntu 24.04 起 zbar 的运行库改名为 libzbar0t64，旧 runner 仍叫 libzbar0。
+          if apt-cache show libzbar0t64 >/dev/null 2>&1; then
+            sudo apt-get install -y libzbar0t64
+          else
+            sudo apt-get install -y libzbar0
+          fi
+
+      - name: install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          # 与 deploy/rtime/Dockerfile 保持一致：上游未约束的间接依赖需要固定版本。
+          pip install -r requirements.txt Werkzeug==2.1.2 SQLAlchemy==1.4.46 Pillow==9.5.0 pyyaml
+
+      - name: run unit tests
+        run: python -X utf8 -m unittest discover -s tests -v
+
+      - name: validate compose file
+        run: |
+          if docker compose version >/dev/null 2>&1; then
+            docker compose -f deploy/rtime/compose.yaml config --quiet
+            echo "docker compose config OK"
+          else
+            # runner 没有 compose 插件时只做 YAML 语法与顶层结构校验，不替代 compose 语义校验。
+            python -c 'import pathlib, yaml; data = yaml.safe_load(pathlib.Path("deploy/rtime/compose.yaml").read_text(encoding="utf-8")); assert isinstance(data, dict) and data.get("services"), "compose file has no services"; print("docker compose unavailable; compose YAML parsed OK")'
+          fi

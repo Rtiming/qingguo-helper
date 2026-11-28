@@ -10,7 +10,7 @@ boot.check_environment()
 try:
     # 在此处导入所有 pdlearn 内的模块
     from pdlearn import globalvar as gl
-    from pdlearn import color, score, threads, user, version
+    from pdlearn import color, score, threads, user, version, learning_tasks
     from pdlearn.answer_question import daily, weekly, zhuanxiang
     from pdlearn.article_video import article, video
     from pdlearn.config import cfg_get
@@ -84,28 +84,16 @@ def start_learn(uid, name):
     output = name + " 登录正常，开始学习...\n"
 
     article_index = user.get_article_index(uid)
-    video_index = 1  # user.get_video_index(uid)
+    video_index = user.get_video_index(uid)
 
     total, scores = show_score(cookies)
     gl.pushprint(output, chat_id=uid)
-    if TechXueXi_mode in ["1", "3"]:
-
-        article_thread = threads.MyThread(
-            "文章学 xi ", article, uid, cookies, article_index, scores, lock=lock)
-        video_thread = threads.MyThread(
-            "视频学 xi ", video, uid, cookies, video_index, scores, lock=lock)
-        article_thread.start()
-        video_thread.start()
-        article_thread.join()
-        video_thread.join()
-    if TechXueXi_mode in ["2", "3"]:
-#        print('开始每日答题……')
-#        daily(cookies, scores)
-        print('开始每周答题……')
-        weekly(cookies, scores)
-        if nohead != True or gl.zhuanxiang == True:
-            print('开始专项答题……')
-            zhuanxiang(cookies, scores)
+    if TechXueXi_mode in ["1", "2", "3"]:
+        learning_tasks.run_tasks(
+            uid, cookies, scores, nohead, lock, article_index, video_index,
+            content=TechXueXi_mode in ["1", "3"],
+            quizzes=TechXueXi_mode in ["2", "3"],
+        )
 
     if TechXueXi_mode == "4":
         user.select_user()
@@ -172,12 +160,14 @@ def get_all_user_name():
     return names
 
 
-def add_user(chat_id=None):
+def add_user(chat_id=None, *, standard_browser=False):
     get_argv()
     gl.pushprint("请登录（登录方式请仔细阅读文档，如果觉得这是让你下载，就是你没仔细读文档）：", chat_id=chat_id)
-    driver_login = Mydriver()
-    cookies = driver_login.login(chat_id)
-    driver_login.quit()
+    driver_login = Mydriver(standard_browser=standard_browser)
+    try:
+        cookies = driver_login.login(chat_id)
+    finally:
+        driver_login.quit()
     # cookies = login(chat_id=chat_id)
     if not cookies:
         gl.pushprint("登录超时。", chat_id=chat_id)
@@ -187,6 +177,7 @@ def add_user(chat_id=None):
     user_fullname = user.get_fullname(uid)
     user.update_last_user(uid)
     gl.pushprint(user_fullname+"登录成功", chat_id=chat_id)
+    return uid
 
 
 if __name__ == '__main__':

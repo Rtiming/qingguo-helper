@@ -1,0 +1,13 @@
+qingguo-helper
+==============
+
+本项目基于 TechXueXi/TechXueXi（https://github.com/TechXueXi/TechXueXi）
+继续维护，保留上游提交历史。
+
+本仓库自 2026-11-27 起对上游代码进行了修改，主要改动见 CHANGELOG.md；
+修改部分的版权归本仓库贡献者所有，同样按 LGPL-3.0 发布。
+
+上游及其贡献者对本项目中的原始代码享有版权，按 GNU Lesser General
+Public License v3.0 发布；本仓库的修改同样以 LGPL-3.0 发布，详见 LICENSE。
+
+本仓库不是 TechXueXi 官方仓库，修改与问题由本仓库维护者负责。

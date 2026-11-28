@@ -2,8 +2,6 @@ name: 报告问题
 description: 提 issue 报告问题，请点击右边绿色按钮
 labels: ["bug"]
 title: "请修改这里的名称"
-assignees:
-  - octocat
 body:
   - type: checkboxes
     id: lists
@@ -11,15 +9,15 @@ body:
       label: 清单
       description: 你必须按要求尝试并勾选完成。
       options:
-        - label: 我已经仔细阅读过 README 使用方法-更新方法-下载方式 ， DOCKER 这些说明，可以通过菜单切换 https://github.com/TechXueXi/TechXueXi/wiki
+        - label: 我已经仔细阅读过 README 使用方法-更新方法-下载方式 ， DOCKER 这些说明，可以通过菜单切换 本仓库 README
           required: true
-        - label: 我已经仔细阅读过 常见问题汇总 https://github.com/TechXueXi/TechXueXi/wiki/%E5%B8%B8%E8%A7%81%E9%97%AE%E9%A2%98%E6%B1%87%E6%80%BB
+        - label: 我已经仔细阅读过 常见问题汇总 本仓库 README 的常见问题一节
           required: true
-        - label: 我已经查看/搜索过所有已有 issue，无论是open还是close的 https://github.com/TechXueXi/TechXueXi/issues?q=is%3Aissue
+        - label: 我已经查看/搜索过所有已有 issue，无论是open还是close的 本仓库已有 issue
           required: true
         - label: 我已经通过搜索引擎搜索，尝试不同的关键词   www.google.com  www.baidu.com
           required: true
-        - label: 我已经到提供的在线聊天室询问过  聊天室说明：https://github.com/TechXueXi/TechXueXi/issues/14
+        - label: 我已经搜索过常见问题，确认不是已知问题
           required: true
   - type: dropdown
     id: run
@@ -30,13 +28,13 @@ body:
       description: 使用何种运行方式？
       options:
         - Docker运行
+        - 本地一键运行（tools/local/run.py）
         - 源码运行
-        - 一般运行（现在不提供支持）
   - type: input
     id: source-version
     attributes:
       label: 软件/源码版本
-      description: 源码 或 docer 运行可以在 /SourcePackages/pdlearn/version_info.json 文件的 techxuexi_version 处看到当前版本。 docker 需要填写 docker 里的源码版本
+      description: 填发布版本（如 0.1.0），控制台页脚或 CHANGELOG 里可以看到
       placeholder: v20211221
     validations:
       required: true
@@ -68,7 +66,7 @@ body:
     id: docker-tag-version
     attributes:
       label: docker tag版本
-      description: docker 需要填写 docker 的 tag, latest,dev84
+      description: 使用 Docker 时填写镜像 tag，不用 Docker 填“不使用”
       placeholder: 不使用docker,或 dev84 等
     validations:
       required: true

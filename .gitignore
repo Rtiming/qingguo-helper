@@ -8,3 +8,16 @@ SourcePackages/pdlearn/__pycache__
 SourcePackages/user
 SourcePackages/__pycache__
 startTech.bat
+
+# 本机依赖、账号状态和验证产物。
+.venv/
+state/
+SourcePackages/qrcode.png
+SourcePackages/access_token.conf
+.DS_Store
+.env
+.env.*
+__pycache__/
+*.pyc
+*.log
+.pytest_cache/

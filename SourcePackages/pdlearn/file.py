@@ -1,16 +1,32 @@
 import os
 import sys
 import json
+import tempfile
 from pyhocon import ConfigFactory
 
 
 def check_directory(filename):
-    # filename 最多支持一层文件夹下的json
-    # os.chdir(sys.path[0]) # 切换pwd到python文件路径
-    split_filename = filename.split("/", 1)
-    if(len(split_filename) > 1):  # 包含一层文件夹
-        if(not os.path.exists(split_filename[0])):
-            os.mkdir(split_filename[0])
+    os.makedirs(os.path.dirname(os.path.abspath(filename)), exist_ok=True)
+
+
+def _write_atomic(filename, text):
+    check_directory(filename)
+    directory = os.path.dirname(os.path.abspath(filename))
+    temporary_name = None
+    try:
+        # 同目录替换可让读取方始终看到完整文件，也保留写入失败前的版本。
+        with tempfile.NamedTemporaryFile(
+                mode='w', encoding='utf-8', dir=directory,
+                prefix='.' + os.path.basename(filename) + '.',
+                suffix='.tmp', delete=False) as temporary:
+            temporary_name = temporary.name
+            temporary.write(text)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+        os.replace(temporary_name, filename)
+    finally:
+        if temporary_name is not None and os.path.exists(temporary_name):
+            os.unlink(temporary_name)
 
 
 def get_json_data(filename, template_json_str):
@@ -50,10 +66,9 @@ def get_json_data(filename, template_json_str):
 
 
 def save_json_data(filename, object_to_save, sort_keys=True):
-    check_directory(filename)
-    with open(filename, 'w', encoding='utf-8') as o:
-        json.dump(object_to_save, o, sort_keys=True, indent=4,
-                  separators=(',', ':'), ensure_ascii=False)
+    text = json.dumps(object_to_save, sort_keys=sort_keys, indent=4,
+                      separators=(',', ':'), ensure_ascii=False)
+    _write_atomic(filename, text)
 
 
 def get_conf_file(filename, template_conf_str):
@@ -72,6 +87,4 @@ def get_conf_file(filename, template_conf_str):
 
 
 def save_text_file(filename, text):
-    check_directory(filename)
-    with open(filename, 'w', encoding='utf-8') as o:
-        o.write(text)
+    _write_atomic(filename, text)

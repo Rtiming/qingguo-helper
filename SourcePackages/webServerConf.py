@@ -41,11 +41,13 @@ class UserInfo(web_db.Model):
     id = web_db.Column(web_db.Integer, primary_key=True)
     uid = web_db.Column(web_db.String())
     status = web_db.Column(web_db.String())
+    details = web_db.Column(web_db.JSON)
     timestamp = web_db.Column(web_db.DateTime, default=datetime.now)
 
-    def __init__(self, uid, status):
+    def __init__(self, uid, status, details=None):
         self.uid = uid
         self.status = status
+        self.details = details
 
     def __repr__(self):
         return '<QrUrl: %r %r>' % (self.uid, self.status)
