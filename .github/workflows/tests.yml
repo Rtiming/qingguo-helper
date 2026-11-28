@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   unittest:
-    runs-on: ubuntu-latest
+    # ubuntu-latest 已是 26.04，setup-python 没有 3.8；固定 22.04 以匹配上游钉死的依赖。
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
 
